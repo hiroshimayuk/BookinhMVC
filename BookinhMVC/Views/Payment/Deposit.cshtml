@@ -1,0 +1,142 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Nạp tiền vào tài khoản";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0"><i class="fas fa-wallet"></i> Nạp tiền vào tài khoản</h3>
+                </div>
+                <div class="card-body">
+                    @if (TempData["Error"] != null)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <i class="fas fa-exclamation-circle"></i> @TempData["Error"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+
+                    <div class="alert alert-info">
+                        <h5><i class="fas fa-info-circle"></i> Số dư hiện tại</h5>
+                        <h2 class="text-primary mb-0">@ViewBag.SoDu.ToString("N0") VNĐ</h2>
+                    </div>
+
+                    <form asp-action="ProcessDeposit" method="post" id="depositForm">
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-4">
+                            <label for="amount" class="form-label fw-bold">Số tiền nạp (VNĐ) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control form-control-lg" id="amount" name="amount"
+                                   min="1000" step="1000" required placeholder="Nhập số tiền (tối thiểu 1.000 VNĐ)">
+                            <small class="form-text text-muted">Số tiền tối thiểu: 1.000 VNĐ</small>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Chọn số tiền nhanh</label>
+                            <div class="d-grid gap-2">
+                                <div class="row g-2">
+                                    <div class="col-6 col-md-4">
+                                        <button type="button" class="btn btn-outline-primary w-100 quick-amount" data-amount="50000">50.000 VNĐ</button>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <button type="button" class="btn btn-outline-primary w-100 quick-amount" data-amount="100000">100.000 VNĐ</button>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <button type="button" class="btn btn-outline-primary w-100 quick-amount" data-amount="200000">200.000 VNĐ</button>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <button type="button" class="btn btn-outline-primary w-100 quick-amount" data-amount="500000">500.000 VNĐ</button>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <button type="button" class="btn btn-outline-primary w-100 quick-amount" data-amount="1000000">1.000.000 VNĐ</button>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <button type="button" class="btn btn-outline-primary w-100 quick-amount" data-amount="2000000">2.000.000 VNĐ</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="bankCode" class="form-label fw-bold">Chọn ngân hàng <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-lg" id="bankCode" name="bankCode" required>
+                                <option value="">-- Chọn ngân hàng --</option>
+                                <option value="VNPAYQR">Quét mã QR VNPAY</option>
+                                <option value="VNBANK">Thẻ ATM/Tài khoản nội địa</option>
+                                <option value="NCB">Thẻ thanh toán quốc tế</option>
+                                <optgroup label="Ngân hàng phổ biến">
+                                    <option value="VIETCOMBANK">Vietcombank</option>
+                                    <option value="VIETINBANK">VietinBank</option>
+                                    <option value="BIDV">BIDV</option>
+                                    <option value="AGRIBANK">Agribank</option>
+                                    <option value="TECHCOMBANK">Techcombank</option>
+                                    <option value="MBBANK">MBBank</option>
+                                    <option value="TPBANK">TPBank</option>
+                                    <option value="SACOMBANK">Sacombank</option>
+                                    <option value="VPBANK">VPBank</option>
+                                    <option value="ACB">ACB</option>
+                                    <option value="SHB">SHB</option>
+                                    <option value="DONGABANK">Đông Á Bank</option>
+                                    <option value="EXIMBANK">Eximbank</option>
+                                    <option value="NAMABANK">Nam A Bank</option>
+                                    <option value="OCB">OCB</option>
+                                    <option value="MSBANK">MSB</option>
+                                    <option value="HDBANK">HDBank</option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <div class="alert alert-warning">
+                            <small>
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <strong>Lưu ý:</strong> Bạn sẽ được chuyển đến trang thanh toán của VNPAY.
+                                Vui lòng không tắt trình duyệt trong quá trình thanh toán.
+                            </small>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-credit-card"></i> Tiến hành nạp tiền
+                            </button>
+                            <a href="@Url.Action("Index", "Home")" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left"></i> Quay lại
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Chọn số tiền nhanh
+        document.querySelectorAll('.quick-amount').forEach(button => {
+            button.addEventListener('click', function() {
+                document.getElementById('amount').value = this.getAttribute('data-amount');
+            });
+        });
+
+        // Validate form
+        document.getElementById('depositForm').addEventListener('submit', function(e) {
+            const amount = parseFloat(document.getElementById('amount').value);
+            const bankCode = document.getElementById('bankCode').value;
+
+            if (!amount || amount < 1000) {
+                e.preventDefault();
+                alert('Vui lòng nhập số tiền tối thiểu 1.000 VNĐ');
+                return false;
+            }
+
+            if (!bankCode) {
+                e.preventDefault();
+                alert('Vui lòng chọn ngân hàng thanh toán');
+                return false;
+            }
+        });
+    </script>
+}

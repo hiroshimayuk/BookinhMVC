@@ -1,0 +1,38 @@
+﻿@using BookinhMVC.Models
+@model MomoExecuteResponseModel
+@{
+    ViewData["Title"] = "Thanh toán thành công";
+}
+
+<div class="container text-center py-5">
+    <h1 class="text-success">🎉 Thanh toán MoMo thành công!</h1>
+    <p class="lead">Giao dịch của bạn đã được xử lý thành công.</p>
+    <hr />
+
+    <div class="card shadow-sm mx-auto" style="max-width: 500px;">
+        <div class="card-body">
+            <h5 class="card-title">Chi tiết Giao dịch</h5>
+            <table class="table table-borderless text-left">
+                <tbody>
+                    <tr>
+                        <th style="width: 40%;">Mã đơn hàng:</th>
+                        <td><strong>@Model.OrderId</strong></td>
+                    </tr>
+                    <tr>
+                        <th>Số tiền:</th>
+                        <td class="text-success"><strong>@(Convert.ToInt64(Model.Amount).ToString("N0")) VNĐ</strong></td>
+                    </tr>
+                    <tr>
+                        <th>Nội dung:</th>
+                        <td>@Model.OrderInfo</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <a href="/" class="btn btn-primary btn-lg">Quay lại Trang chủ</a>
+        <a href="/lich-su-giao-dich" class="btn btn-secondary btn-lg">Xem Lịch sử Giao dịch</a>
+    </div>
+</div>

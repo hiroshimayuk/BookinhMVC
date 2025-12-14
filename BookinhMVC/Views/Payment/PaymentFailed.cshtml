@@ -1,0 +1,39 @@
+﻿@using BookinhMVC.Models
+@model MomoExecuteResponseModel
+@{
+    ViewData["Title"] = "Thanh toán thất bại";
+}
+
+<div class="container text-center py-5">
+    <h1 class="text-danger">❌ Thanh toán Thất bại hoặc Bị hủy!</h1>
+    <p class="lead">Đã xảy ra lỗi trong quá trình xử lý giao dịch MoMo.</p>
+    <hr />
+
+    <div class="card shadow-sm mx-auto" style="max-width: 500px;">
+        <div class="card-body">
+            <h5 class="card-title text-danger">Chi tiết Lỗi</h5>
+            <table class="table table-borderless text-left">
+                <tbody>
+                    <tr>
+                        <th style="width: 40%;">Mã đơn hàng:</th>
+                        <td>@Model.OrderId</td>
+                    </tr>
+                    <tr>
+                        <th>Mã lỗi MoMo:</th>
+                        <td class="text-danger"><strong>@Model.ErrorCode</strong></td>
+                    </tr>
+                    <tr>
+                        <th>Nội dung:</th>
+                        <td>@Model.OrderInfo</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <p>Vui lòng kiểm tra lại thông tin hoặc thử lại sau.</p>
+        <a href="/checkout" class="btn btn-warning btn-lg">Quay lại trang Thanh toán</a>
+        <a href="/" class="btn btn-outline-secondary btn-lg">Trang chủ</a>
+    </div>
+</div>

@@ -1,0 +1,533 @@
+@model List<BookinhMVC.Models.AppointmentViewModel>
+@{
+    // Giả sử layout cho Bác sĩ
+    Layout = "~/Views/Shared/_DoctorLayout.cshtml";
+    ViewBag.Title = "Quản lý lịch hẹn";
+    var request = Context.Request;
+
+    // Xử lý ngày mặc định
+    string defaultDate = request.Query["date"];
+    if (string.IsNullOrEmpty(defaultDate))
+    {
+        defaultDate = DateTime.Today.ToString("yyyy-MM-dd");
+    }
+
+    DateTime selectedDate;
+    if (!DateTime.TryParse(defaultDate, out selectedDate))
+    {
+        selectedDate = DateTime.Today;
+    }
+
+    // =======================================================================
+    // Lấy khung giờ làm việc thực tế từ Controller (ĐÃ CÓ TRONG ViewData)
+    // =======================================================================
+
+    // Khởi tạo giá trị mặc định phòng trường hợp ViewData chưa được set
+    var actualStartTime = (TimeSpan)(ViewData["ActualStartTime"] ?? new TimeSpan(7, 0, 0));
+    var actualEndTime = (TimeSpan)(ViewData["ActualEndTime"] ?? new TimeSpan(18, 0, 0));
+    var hasSchedule = (bool)(ViewData["HasSchedule"] ?? false);
+
+    // Nếu không có lịch làm việc, thiết lập một khoảng hẹp hoặc khoảng mặc định
+    // để tránh lỗi lặp vô hạn nếu actualStartTime >= actualEndTime
+    if (!hasSchedule && Model.Count == 0)
+    {
+        actualStartTime = new TimeSpan(7, 0, 0);
+        actualEndTime = new TimeSpan(7, 30, 0);
+    }
+
+    var interval = TimeSpan.FromMinutes(30);
+
+    var timeSlots = new List<TimeSpan>();
+    // Lặp từ giờ bắt đầu thực tế đến giờ kết thúc thực tế
+    for (var time = actualStartTime; time < actualEndTime; time = time.Add(interval))
+    {
+        timeSlots.Add(time);
+    }
+}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
+
+<style>
+    /* ------------------------------------------- */
+    /* --- Vùng CSS chung --- */
+    /* ------------------------------------------- */
+    .appointments-container {
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+
+    .page-header {
+        background: white;
+        padding: 24px 28px;
+        border-radius: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        margin-bottom: 24px;
+        border-left: 5px solid #0ea5e9;
+    }
+
+        .page-header h2 {
+            margin: 0;
+            color: #1e293b;
+            font-weight: 700;
+            font-size: 1.75rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+            .page-header h2 i {
+                color: #0ea5e9;
+            }
+
+    .filter-card {
+        background: white;
+        padding: 24px 28px;
+        border-radius: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        margin-bottom: 24px;
+    }
+
+    .filter-form {
+        display: flex;
+        align-items: end;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .form-group-custom {
+        flex: 1;
+        min-width: 220px;
+    }
+
+        .form-group-custom label {
+            display: block;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .form-group-custom input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+            .form-group-custom input:focus {
+                outline: none;
+                border-color: #0ea5e9;
+                box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+            }
+
+    .btn-search {
+        padding: 12px 32px;
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+        .btn-search:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
+        }
+
+    .btn-reset {
+        padding: 12px 24px;
+        background: #f1f5f9;
+        color: #475569;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+        .btn-reset:hover {
+            background: #e2e8f0;
+        }
+
+    .alert {
+        padding: 15px;
+        margin-bottom: 20px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-weight: 600;
+    }
+
+    .alert-success {
+        color: #065f46;
+        background-color: #d1fae5;
+        border-color: #a7f3d0;
+    }
+
+    .alert-danger {
+        color: #991b1b;
+        background-color: #fee2e2;
+        border-color: #fca5a5;
+    }
+
+    .alert-warning {
+        background-color: #fffbeb;
+        border-color: #fcd34d;
+        color: #b45309;
+    }
+
+    /* ------------------------------------------- */
+    /* --- Vùng CSS Lưới Thời Gian (TIME GRID) --- */
+    /* ------------------------------------------- */
+
+    .time-grid-container {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: white;
+        overflow: hidden;
+    }
+
+    .time-labels {
+        background: #f8fafc;
+        border-right: 1px solid #e2e8f0;
+        padding-top: 1px;
+    }
+
+    .time-label-slot {
+        height: 60px;
+        line-height: 60px;
+        text-align: right;
+        padding-right: 10px;
+        font-weight: 600;
+        color: #475569;
+        font-size: 0.95rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .appointment-area {
+        position: relative;
+        padding: 0 10px;
+    }
+
+    .appointment-slot {
+        height: 60px;
+        border-bottom: 1px dashed #e2e8f0;
+        box-sizing: border-box;
+    }
+
+    .appointment-wrapper {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 10px;
+    }
+
+    .appointment-card {
+        padding: 5px 8px;
+        border-radius: 8px;
+        position: absolute;
+        width: calc(100% - 20px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        border-left: 5px solid transparent;
+        z-index: 10;
+        min-height: 58px;
+        overflow: hidden;
+        /* Cấu trúc mới */
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+        .appointment-card:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+    /* Màu sắc */
+    .status-confirmed-card {
+        background-color: #dbeafe;
+        border-left-color: #0ea5e9;
+    }
+
+    .status-pending-card {
+        background-color: #fef3c7;
+        border-left-color: #f59e0b;
+    }
+
+    .status-cancelled-card {
+        background-color: #f1f5f9;
+        border-left-color: #94a3b8;
+    }
+
+    /* Hàng 1: Tiêu đề và Status Badge */
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2px;
+    }
+
+    .card-title {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-weight: 600;
+        color: #1e293b;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-grow: 1;
+    }
+
+    .card-status-badge {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 12px;
+        white-space: nowrap;
+    }
+
+    .status-confirmed-card .card-status-badge {
+        background: #60a5fa;
+        color: white;
+    }
+
+    .status-pending-card .card-status-badge {
+        background: #fbbf24;
+        color: #78350f;
+    }
+
+    .status-cancelled-card .card-status-badge {
+        background: #a1a1aa;
+        color: white;
+    }
+
+    /* Hàng 2: Triệu chứng và Form Hành động */
+    .card-body {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-grow: 1;
+    }
+
+        .card-body p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: #475569;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 60%;
+        }
+
+    /* TỐI ƯU HÓA FORM VÀ NÚT CHO BỐ CỤC NGANG */
+    .action-form {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+    }
+
+    .status-select {
+        flex-shrink: 0;
+        width: 110px;
+        padding: 2px 4px;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        font-size: 0.7rem;
+        height: 22px;
+        background-color: white;
+    }
+
+        .status-select:disabled {
+            background-color: #e2e8f0;
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+    .btn-update {
+        flex-shrink: 0;
+        padding: 2px 8px;
+        background: #0ea5e9;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        font-weight: 600;
+        font-size: 0.7rem;
+        cursor: pointer;
+        height: 22px;
+        width: 30px;
+        text-align: center;
+    }
+
+        .btn-update:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+    .empty-state {
+        grid-column: 1 / span 2;
+        text-align: center;
+        padding: 60px 20px;
+        color: #64748b;
+    }
+</style>
+
+<div class="appointments-container">
+    <div class="page-header">
+        <h2>
+            <i class="fas fa-calendar-alt"></i>
+            Lịch hẹn ngày @selectedDate.ToString("dd/MM/yyyy")
+        </h2>
+    </div>
+
+    @* PHẦN HIỂN THỊ THÔNG BÁO *@
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">
+            <i class="fas fa-check-circle"></i> @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">
+            <i class="fas fa-exclamation-triangle"></i> @TempData["Error"]
+        </div>
+    }
+    @if (TempData["Warning"] != null)
+    {
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-circle"></i> @TempData["Warning"]
+        </div>
+    }
+
+    <div class="filter-card">
+        <form method="get" class="filter-form">
+            <div class="form-group-custom">
+                <label for="date-filter"><i class="fas fa-calendar-day"></i> Chọn ngày</label>
+                <input type="date" name="date" id="date-filter" value="@selectedDate.ToString("yyyy-MM-dd")" />
+            </div>
+            <button type="submit" class="btn-search"><i class="fas fa-search"></i> Xem lịch</button>
+            <a href="/Doctor/Appointments" class="btn-reset"><i class="fas fa-redo"></i> Hôm nay</a>
+        </form>
+    </div>
+
+    @* --- PHẦN HIỂN THỊ LƯỚI THỜI GIAN --- *@
+    <div class="time-grid-container">
+        <div class="time-labels">
+            @if (timeSlots.Any())
+            {
+                @foreach (var time in timeSlots)
+                {
+                    <div class="time-label-slot" style="color: @(time.Minutes == 0 ? "#1e293b" : "#94a3b8");">
+                        @time.ToString(@"hh\:mm")
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="appointment-area">
+            @if (timeSlots.Any())
+            {
+                @foreach (var time in timeSlots)
+                {
+                    <div class="appointment-slot"></div>
+                }
+
+                <div class="appointment-wrapper">
+                    @if (Model != null && Model.Count > 0)
+                    {
+                        @foreach (var item in Model)
+                        {
+                            var statusCardClass = item.TrangThai switch
+                            {
+                                "Đã xác nhận" => "status-confirmed-card",
+                                "Chờ xác nhận" => "status-pending-card",
+                                "Đã hủy" => "status-cancelled-card",
+                                _ => "status-pending-card"
+                            };
+
+                            var appointmentStartTime = item.NgayGio.TimeOfDay;
+                            var isPastAppointment = item.NgayGio < DateTime.Now; // Biến kiểm tra thời gian đã qua
+
+                            // CHỈ HIỂN THỊ LỊCH HẸN NẾU NÓ NẰM TRONG KHUNG GIỜ HIỂN THỊ CỦA LƯỚI
+                            if (appointmentStartTime >= actualStartTime && appointmentStartTime < actualEndTime)
+                            {
+                                // Tính toán vị trí: Dựa trên actualStartTime làm mốc 0 của lưới
+                                double totalMinutesFromStart = (appointmentStartTime - actualStartTime).TotalMinutes;
+                                double topPosition = (totalMinutesFromStart / 30) * 60;
+                                int durationMinutes = 30;
+                                double height = (durationMinutes / 30.0) * 60;
+
+                                <div class="appointment-card @statusCardClass"
+                                     style="top: @(topPosition)px; height: @(height)px;">
+
+                                    <div class="card-header">
+                                        <p class="card-title" title="@item.HoTenBenhNhan">
+                                            @if (isPastAppointment)
+                                            {
+                                                <i class="fas fa-history" style="color: #ef4444;" title="Đã quá giờ hẹn"></i>
+                                            }
+                                            else
+                                            {
+                                                <i class="fas fa-user"></i>
+                                            }
+                                            @item.NgayGio.ToString("HH:mm") | @item.HoTenBenhNhan
+                                        </p>
+                                        <span class="card-status-badge">@item.TrangThai</span>
+                                    </div>
+
+                                    <div class="card-body">
+                                        <p title="Triệu chứng: @item.TrieuChung">📝 @item.TrieuChung</p>
+
+                                        <form method="post" asp-action="UpdateAppointment" asp-controller="Doctor" class="action-form">
+                                            <input type="hidden" name="id" value="@item.MaLich" />
+
+                                            <select name="status" class="status-select" @(isPastAppointment ? "disabled" : "")>
+                                                <option value="Đã xác nhận" selected="@(item.TrangThai == "Đã xác nhận")">✓ Đã xác nhận</option>
+                                                <option value="Chờ xác nhận" selected="@(item.TrangThai == "Chờ xác nhận")">⏱ Chờ xác nhận</option>
+                                                <option value="Đã hủy" selected="@(item.TrangThai == "Đã hủy")">✕ Đã hủy</option>
+                                            </select>
+                                            <button type="submit" class="btn-update"
+                                                    title="@(isPastAppointment ? "Không thể cập nhật, lịch hẹn đã quá giờ" : "Cập nhật")"
+                                                    @(isPastAppointment ? "disabled" : "")>
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    }
+                </div>
+            }
+
+            @if (!timeSlots.Any() && !Model.Any())
+            {
+                <div class="empty-state">
+                    <i class="fas fa-calendar-times"></i>
+                    <h4>Không có lịch làm việc</h4>
+                    <p>Bác sĩ không có lịch làm việc đã xác nhận trong ngày @selectedDate.ToString("dd/MM/yyyy").</p>
+                </div>
+            }
+            else if (!timeSlots.Any() && Model.Any())
+            {
+                <div class="empty-state">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <h4>Không có khung giờ hiển thị</h4>
+                    <p>Có lịch hẹn, nhưng không nằm trong khung giờ làm việc đã xác nhận trong ngày @selectedDate.ToString("dd/MM/yyyy").</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

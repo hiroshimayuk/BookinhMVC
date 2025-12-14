@@ -1,0 +1,1133 @@
+﻿@using Microsoft.AspNetCore.Http
+@using BookinhMVC.Models
+@* LẤY THÔNG TIN SESSION VÀ ROUTE DATA *@
+@{
+    // Giữ lại các biến này vì chúng được sử dụng trong phần HTML/Javascript bên dưới
+    var userRole = Context.Session.GetString("UserRole");
+    var cskhName = Context.Session.GetString("CSKHName");
+    var userId = Context.Session.GetInt32("UserId");
+    string patientName = Context.Session.GetString("PatientName"); // Lấy tên bệnh nhân trực tiếp
+    bool isLoggedIn = !string.IsNullOrEmpty(userRole);
+}
+
+@functions {
+    // Hàm Razor Helper để kiểm tra nếu Controller/Action đang hoạt động
+    public string IsActive(string controller, string action = "Index")
+    {
+        // Lấy thông tin Controller và Action hiện tại TỪ ViewContext (Mục tiêu của link)
+        var currentController = ViewContext.RouteData.Values["Controller"]?.ToString();
+        var currentAction = ViewContext.RouteData.Values["Action"]?.ToString();
+
+        // LẤY USERROLE TỪ SESSION BÊN TRONG HÀM ĐỂ KHẮC PHỤC LỖI CS0103
+        var userRole = Context.Session.GetString("UserRole");
+
+        // 1. KIỂM TRA CHÍNH XÁC Controller và Action
+        if (string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase))
+        {
+            return "active";
+        }
+
+        // 2. KIỂM TRA TRẠNG THÁI ACTIVE CHO DROPDOWN CHA (Vị trí đang đứng)
+
+        // Logic kiểm tra Home/Dịch vụ/Giới thiệu
+        if (string.Equals(controller, "Home", StringComparison.OrdinalIgnoreCase))
+        {
+            // Dịch vụ (GeneralCheckup là đại diện cho nhóm):
+            if (action == "GeneralCheckup" &&
+                (string.Equals(currentAction, "GeneralCheckup", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(currentAction, "Cardiology", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(currentAction, "Testing", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "active";
+                }
+            }
+
+            // Giới thiệu (HospitalAbout là đại diện cho nhóm):
+            if (action == "HospitalAbout" &&
+                (string.Equals(currentAction, "HospitalAbout", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(currentAction, "Doctors", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "active";
+                }
+            }
+        }
+
+        // 3. Xử lý cho Dashboard/Profile của User/CSKH (liên kết cha Profile)
+        // Lỗi IsNullOrEmpty() đã được sửa
+        if (!string.IsNullOrEmpty(userRole))
+        {
+            // Kiểm tra link cha User profile (chỉ cần Controller là User hoặc Payment là active)
+            // action == "" được dùng để chỉ rằng đây là link cha (dropdown-toggle)
+            if (userRole == "Bệnh nhân" && (string.Equals(controller, "User", StringComparison.OrdinalIgnoreCase) || string.Equals(controller, "Payment", StringComparison.OrdinalIgnoreCase)) && action == "")
+            {
+                if (string.Equals(currentController, "User", StringComparison.OrdinalIgnoreCase) && (currentAction == "Appointments" || currentAction == "UpdateProfile" || currentAction == "ChangePassword")
+                    || string.Equals(currentController, "Payment", StringComparison.OrdinalIgnoreCase) && currentAction == "TransactionHistory")
+                {
+                    return "active";
+                }
+            }
+            // Kiểm tra link cha CSKH
+            else if (userRole == "CSKH" && string.Equals(controller, "CSKH", StringComparison.OrdinalIgnoreCase) && action == "Dashboard")
+            {
+                if (string.Equals(currentController, "CSKH", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "active";
+                }
+            }
+        }
+
+        return "";
+    }
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Four Rock Hospital</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <link href="#" rel="stylesheet" />
+    <style>
+        :root {
+            --primary: #1e40af; /* Blue-700 */
+            --primary-dark: #1e3a8a; /* Blue-800 */
+            --secondary: #6b7280;
+            --accent: #22c55e;
+            --background: #f9fafb;
+            --text: #111827;
+            --border: #e5e7eb;
+        }
+
+        /* --- Global Reset/Font Adjust --- */
+        html {
+            height: 100%;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            line-height: 1.6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- Navbar Fix (Đã Chỉnh Sửa) --- */
+        .navbar {
+            background: rgba(255, 255, 255, 0.98) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            padding: 0.75rem 0;
+            z-index: 1070;
+            border-bottom: 1px solid var(--border); /* Thêm đường kẻ mỏng */
+        }
+
+        .navbar-brand {
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: var(--primary);
+            letter-spacing: -0.5px;
+            transition: color 0.2s;
+        }
+
+        .nav-link {
+            font-weight: 600; /* Dày hơn */
+            color: var(--text) !important;
+            padding: 0.6rem 1rem;
+            border-radius: 8px; /* Bo góc đẹp hơn */
+            transition: all 0.2s;
+        }
+
+            .nav-link:hover, .nav-link.active {
+                color: var(--primary) !important;
+                background: rgba(30, 64, 175, 0.08);
+            }
+
+        /* --- Dropdown Hover (Desktop) - FIXED --- */
+        @@media (min-width: 992px) {
+            .navbar-nav .dropdown {
+                position: relative;
+            }
+
+            .navbar-nav .dropdown-menu {
+                display: none;
+                margin-top: 0.25rem; /* Giảm khoảng cách */
+                transition: opacity 0.3s, transform 0.3s;
+                border-top-left-radius: 0;
+                border-top-right-radius: 0;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            }
+            /* Tạo vùng invisible bridge giữa toggle và menu */
+            .navbar-nav .dropdown:hover::before {
+                content: '';
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                height: 0.5rem; /* Vùng chuyển tiếp */
+                background: transparent;
+                z-index: 1075;
+            }
+
+            .navbar-nav .dropdown:hover > .dropdown-menu {
+                display: block;
+                opacity: 1;
+                transform: translateY(0);
+                animation: slideDownFade 0.3s ease-out forwards;
+            }
+
+            .navbar-nav .dropdown-toggle::after {
+                vertical-align: 0.155em;
+            }
+        }
+
+        @@keyframes slideDownFade {
+            from {
+                opacity: 0;
+                transform: translateY(-5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .dropdown-menu {
+            z-index: 1080 !important;
+            border: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            margin-top: 0.5rem;
+        }
+
+        .dropdown-item {
+            font-weight: 500;
+            padding: 0.6rem 1.5rem; /* Padding lớn hơn */
+            transition: background 0.2s, color 0.2s;
+        }
+
+            .dropdown-item:hover {
+                background: rgba(30, 64, 175, 0.05);
+                color: var(--primary);
+            }
+
+        /* --- Search Bar Styling --- */
+        #search-input {
+            border-color: var(--border);
+            border-right: none;
+            box-shadow: none !important;
+            transition: all 0.3s;
+            border-radius: 6px 0 0 6px !important;
+        }
+
+            #search-input:focus {
+                border-color: var(--primary);
+            }
+
+        #voice-search-btn {
+            border-radius: 0 6px 6px 0 !important;
+            border-left: none; /* Đảm bảo không có đường kẻ kép */
+        }
+
+        /* --- Buttons --- */
+        .btn-primary {
+            background: var(--primary);
+            border: none;
+            padding: 0.6rem 1.2rem;
+            font-weight: 600;
+            transition: all 0.2s, transform 0.1s;
+            border-radius: 8px;
+        }
+
+            .btn-primary:hover {
+                background: var(--primary-dark);
+                transform: translateY(-1px);
+                box-shadow: 0 4px 8px rgba(30, 64, 175, 0.2);
+            }
+
+        .btn-outline-primary {
+            border-color: var(--primary);
+            color: var(--primary);
+            font-weight: 600;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+            .btn-outline-primary:hover {
+                background: var(--primary);
+                color: white;
+                transform: translateY(-1px);
+            }
+
+        .btn-success {
+            background: var(--accent);
+            border: none;
+            font-weight: 600;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+            .btn-success:hover {
+                background: #16a34a;
+                transform: translateY(-1px);
+            }
+
+        /* Fix cho avatar */
+        .avatar {
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            min-height: 36px;
+        }
+
+        /* Container Fix */
+        .container {
+            /* Đẩy nội dung xuống dưới Navbar fixed-top */
+            padding-top: 6.5rem;
+            max-width: 1400px;
+            flex-grow: 1;
+        }
+
+        /* --- Footer --- */
+        footer {
+            background: #1f2937;
+            color: #d1d5db;
+            padding: 3rem 0;
+            margin-top: 3rem;
+            width: 100%;
+        }
+
+            footer h5 {
+                color: white;
+                font-weight: 700;
+                margin-bottom: 1rem;
+            }
+
+            footer a {
+                color: #d1d5db;
+                text-decoration: none;
+                transition: color 0.2s;
+            }
+
+                footer a:hover {
+                    color: var(--primary);
+                }
+
+        .social-links a {
+            font-size: 1.5rem;
+            margin: 0 0.5rem;
+        }
+
+        /* --- Chat Icons --- */
+        #cskh-chat-icon, #chatbot-chat-icon {
+            position: fixed;
+            right: 32px;
+            z-index: 1050;
+        }
+
+        #cskh-chat-icon {
+            bottom: 110px;
+        }
+
+        #chatbot-chat-icon {
+            bottom: 40px;
+        }
+
+            #cskh-chat-icon .btn, #chatbot-chat-icon .btn {
+                width: 60px;
+                height: 60px;
+                font-size: 2rem;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+        .chatbox {
+            position: absolute;
+            right: 70px;
+            bottom: 0;
+            width: 320px;
+            background: #fff;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+            animation: fadeInUp .3s ease-out;
+            transform-origin: bottom right;
+        }
+
+        @@keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* CSS cho tin nhắn Chatbot (hiển thị Markdown) */
+        .chatbox-body .bg-light {
+            line-height: 1.5;
+        }
+
+            .chatbox-body .bg-light > *:first-child {
+                margin-top: 0;
+            }
+
+            .chatbox-body .bg-light > *:last-child {
+                margin-bottom: 0;
+            }
+
+            .chatbox-body .bg-light ul, .chatbox-body .bg-light ol {
+                padding-left: 20px;
+                margin-top: 5px;
+                margin-bottom: 5px;
+            }
+
+            .chatbox-body .bg-light p {
+                margin-bottom: 5px;
+            }
+
+        /* --- CSS cho Nút Gợi Ý Chatbot (MỚI) --- */
+        .chatbot-suggestion {
+            display: block;
+            width: 100%;
+            margin: 5px 0;
+            padding: 8px 12px;
+            font-weight: 600;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            background: #fff;
+            border-radius: 8px;
+            text-align: left;
+            transition: all 0.2s ease;
+        }
+
+            .chatbot-suggestion:hover {
+                background: var(--primary);
+                color: white;
+                transform: translateY(-1px);
+            }
+
+        /* --- Voice Search CSS --- */
+        .voice-search-status {
+            animation: pulse-red 1s infinite alternate;
+            color: #dc3545 !important;
+        }
+
+        @@keyframes pulse-red {
+            from {
+                opacity: 1;
+            }
+
+            to {
+                opacity: 0.5;
+            }
+        }
+
+        /* CSS cho Alert thông báo mới */
+        #voice-alert {
+            position: fixed;
+            top: 60px;
+            right: 32px;
+            z-index: 1080;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            min-width: 280px;
+            text-align: center;
+            transform: translateY(-100%);
+            opacity: 0;
+            transition: all 0.3s ease-out;
+        }
+
+            #voice-alert.show {
+                transform: translateY(0);
+                opacity: 1;
+            }
+
+        .alert-listening {
+            background-color: #fff3cd;
+            color: #856404;
+            border-color: #ffeeba;
+        }
+
+        .alert-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+
+        .alert-success {
+            background-color: #d1e7dd;
+            color: #0f5132;
+            border-color: #badbcc;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="voice-alert" style="display: none;">
+        <span id="voice-alert-content"></span>
+    </div>
+
+    <header>
+        <nav class="navbar navbar-expand-lg fixed-top">
+            <div class="container-fluid px-4 px-lg-5">
+                <a class="navbar-brand" asp-controller="Home" asp-action="Index">
+                    <i class="fas fa-hospital-alt me-2"></i>Four Rock Hospital
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                        aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav ms-auto align-items-lg-center gap-1 gap-lg-2">
+                        <li class="nav-item">
+                            @* SỬA: Trang chủ *@
+                            <a class="nav-link @IsActive("Home", "Index")" asp-controller="Home" asp-action="Index">
+                                <i class="fas fa-home me-1"></i>Trang chủ
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            @* SỬA: Blog *@
+                            <a class="nav-link @IsActive("Home", "HospitalBlog")" asp-controller="Home" asp-action="HospitalBlog">
+                                <i class="fas fa-blog me-1"></i>Blog
+                            </a>
+                        </li>
+                        <li class="nav-item dropdown">
+                            @* SỬA: Liên kết cha Dịch vụ. Kiểm tra bằng action đại diện GeneralCheckup *@
+                            <a class="nav-link dropdown-toggle @IsActive("Home", "GeneralCheckup")" href="#" id="serviceDropdown" role="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-stethoscope me-1"></i>Dịch vụ
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="serviceDropdown">
+                                @* SỬA: Liên kết con *@
+                                <li><a class="dropdown-item @IsActive("Home", "GeneralCheckup")" asp-controller="Home" asp-action="GeneralCheckup"><i class="fas fa-user-md me-2"></i>Khám tổng quát</a></li>
+                                <li><a class="dropdown-item @IsActive("Home", "Cardiology")" asp-controller="Home" asp-action="Cardiology"><i class="fas fa-heartbeat me-2"></i>Tim mạch</a></li>
+                                <li><a class="dropdown-item @IsActive("Home", "Testing")" asp-controller="Home" asp-action="Testing"><i class="fas fa-vial me-2"></i>Xét nghiệm</a></li>
+                            </ul>
+                        </li>
+                        <li class="nav-item dropdown">
+                            @* SỬA: Liên kết cha Giới thiệu. Kiểm tra bằng action đại diện HospitalAbout *@
+                            <a class="nav-link dropdown-toggle @IsActive("Home", "HospitalAbout")" href="#" id="aboutDropdown" role="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-info-circle me-1"></i>Giới thiệu
+                            </a>
+                            <ul class="dropdown-menu" aria-labelledby="aboutDropdown">
+                                @* SỬA: Liên kết con *@
+                                <li><a class="dropdown-item @IsActive("Home", "HospitalAbout")" asp-controller="Home" asp-action="HospitalAbout"><i class="fas fa-building me-2"></i>Bệnh viện</a></li>
+                                <li><a class="dropdown-item @IsActive("Home", "Doctors")" asp-controller="Home" asp-action="Doctors"><i class="fas fa-users me-2"></i>Bác sĩ</a></li>
+                            </ul>
+                        </li>
+                        <li class="nav-item">
+                            @* SỬA: Hỏi đáp *@
+                            <a class="nav-link @IsActive("Home", "QA")" asp-controller="Home" asp-action="QA">
+                                <i class="fas fa-question-circle me-1"></i>Hỏi đáp
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            @* SỬA: Liên hệ *@
+                            <a class="nav-link @IsActive("Home", "Contact")" asp-controller="Home" asp-action="Contact">
+                                <i class="fas fa-phone me-1"></i>Liên hệ
+                            </a>
+                        </li>
+
+                        @if (string.IsNullOrEmpty(userRole) || userRole == "Bệnh nhân")
+                        {
+                            <li class="nav-item me-lg-2 ms-lg-2 d-none d-lg-block">
+                                <form id="search-form-header" asp-controller="Search" asp-action="Index" method="get" class="d-flex input-group input-group-sm">
+                                    <input type="text" id="search-input" name="q" class="form-control" placeholder="Tìm kiếm..." style="width: 150px;" required>
+
+                                    <button type="button" id="voice-search-btn" class="btn btn-outline-primary" title="Tìm kiếm bằng giọng nói" style="border-radius: 0 8px 8px 0; border-left: none;">
+                                        <i class="fas fa-microphone"></i>
+                                    </button>
+                                </form>
+                            </li>
+                        }
+
+                        @if (!string.IsNullOrEmpty(patientName) && userRole == "Bệnh nhân")
+                        {
+                            <li class="nav-item dropdown">
+                                @* SỬA: Liên kết cha Profile. Dùng action trống để kích hoạt logic kiểm tra chung trong @IsActive *@
+                                <a class="nav-link dropdown-toggle @IsActive("User", "")" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <div class="avatar bg-primary text-white rounded-circle d-flex justify-content-center align-items-center me-2 shadow-sm">
+                                        <i class="fas fa-user"></i>
+                                    </div>
+                                    <span class="fw-semibold d-lg-block d-none">@patientName</span>
+                                </a>
+
+                                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 mt-2">
+                                    <li>
+                                        <h6 class="dropdown-header text-primary fw-bold">
+                                            <i class="fas fa-user-md me-2"></i> Tài khoản của bạn
+                                        </h6>
+                                    </li>
+
+                                    @* LIÊN KẾT LỊCH SỬ GIAO DỊCH (MỚI THÊM) *@
+                                    <li>
+                                        @* SỬA: Liên kết con *@
+                                        <a class="dropdown-item d-flex align-items-center @IsActive("Payment", "TransactionHistory")" asp-controller="Payment" asp-action="TransactionHistory">
+                                            <i class="fas fa-receipt me-2 text-primary"></i> Lịch sử Giao dịch
+                                        </a>
+                                    </li>
+
+                                    @* CÁC MỤC QUẢN LÝ KHÁC *@
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        @* SỬA: Liên kết con *@
+                                        <a class="dropdown-item d-flex align-items-center @IsActive("User", "Appointments")" asp-controller="User" asp-action="Appointments">
+                                            <i class="fas fa-calendar-check me-2 text-secondary"></i> Lịch hẹn
+                                        </a>
+                                    </li>
+                                    <li>
+                                        @* SỬA: Liên kết con *@
+                                        <a class="dropdown-item d-flex align-items-center @IsActive("User", "UpdateProfile")" asp-controller="User" asp-action="UpdateProfile">
+                                            <i class="fas fa-id-card me-2 text-secondary"></i> Hồ sơ cá nhân
+                                        </a>
+                                    </li>
+                                    <li>
+                                        @* SỬA: Liên kết con *@
+                                        <a class="dropdown-item d-flex align-items-center @IsActive("User", "ChangePassword")" asp-controller="User" asp-action="ChangePassword">
+                                            <i class="fas fa-lock me-2 text-secondary"></i> Đổi mật khẩu
+                                        </a>
+                                    </li>
+
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="User" asp-action="Logout" method="post" class="dropdown-item p-0">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-link text-danger p-0 w-100 text-start d-flex align-items-center dropdown-item">
+                                                <i class="fas fa-sign-out-alt me-2"></i> Đăng xuất
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </li>
+                        }
+                        else if (!string.IsNullOrEmpty(cskhName) && userRole == "CSKH")
+                        {
+                            <li class="nav-item dropdown">
+                                @* SỬA: Liên kết cha CSKH Dashboard *@
+                                <a class="nav-link dropdown-toggle @IsActive("CSKH", "Dashboard")" href="#" id="cskhDropdown" role="button" data-bs-toggle="dropdown">
+                                    <i class="fas fa-headset me-1"></i>@cskhName
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><a class="dropdown-item @IsActive("CSKH", "Dashboard")" asp-controller="CSKH" asp-action="Dashboard">Dashboard CSKH</a></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="CSKH" asp-action="Logout" method="post" class="dropdown-item p-0">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-link p-0 w-100 text-start dropdown-item">Đăng xuất</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item d-flex align-items-center ms-lg-3">
+                                @* SỬA: Đăng nhập *@
+                                <a class="btn btn-outline-primary @IsActive("User", "Login")" asp-controller="User" asp-action="Login">Đăng nhập</a>
+                            </li>
+                            <li class="nav-item">
+                                @* SỬA: Đăng ký *@
+                                <a class="btn btn-primary @IsActive("User", "Register")" asp-controller="User" asp-action="Register">Đăng ký</a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container">
+        <main role="main" class="pb-5">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer>
+        <div class="container">
+            <div class="row">
+                <div class="col-md-4 mb-4">
+                    <h5><i class="fas fa-hospital-alt me-2"></i>Four Rock Hospital</h5>
+                    <p>Chăm sóc sức khỏe hàng đầu với công nghệ hiện đại và đội ngũ y bác sĩ chuyên nghiệp.</p>
+                </div>
+                <div class="col-md-4 mb-4">
+                    <h5>Liên kết nhanh</h5>
+                    <ul class="list-unstyled">
+                        <li><a asp-controller="Home" asp-action="GeneralCheckup">Khám tổng quát</a></li>
+                        <li><a asp-controller="Home" asp-action="Testing">Xét nghiệm</a></li>
+                        <li><a asp-controller="Home" asp-action="Cardiology">Tim mạch</a></li>
+                        <li><a asp-controller="Home" asp-action="HospitalAbout">Giới thiệu</a></li>
+                        <li><a asp-controller="Home" asp-action="HospitalBlog">Blog</a></li>
+                        <li><a asp-controller="Home" asp-action="Contact">Liên hệ</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-4 mb-4">
+                    <h5>Theo dõi chúng tôi</h5>
+                    <div class="social-links">
+                        <a href="#" class="me-3"><i class="fab fa-facebook fa-lg"></i></a>
+                        <a href="#" class="me-3"><i class="fab fa-youtube fa-lg"></i></a>
+                        <a href="#" class="me-3"><i class="fab fa-instagram fa-lg"></i></a>
+                        <a href="#"><i class="fab fa-twitter fa-lg"></i></a>
+                    </div>
+                </div>
+            </div>
+            <hr class="bg-secondary" />
+            <p class="mb-0 text-center">© 2025 Four Rock Hospital. All Rights Reserved. | Thiết kế bởi Four Rock Team</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    @if (!string.IsNullOrEmpty(patientName) && userRole == "Bệnh nhân")
+    {
+        <div id="cskh-chat-icon">
+            <button type="button"
+                    class="btn btn-primary rounded-circle shadow"
+                    title="Chat với CSKH"
+                    onclick="toggleCSKHChatBox(event)">
+                <i class="fas fa-comments"></i>
+            </button>
+            <div id="cskhChatBox" class="chatbox shadow" style="display:none;">
+                <div class="chatbox-header bg-primary text-white py-2 px-3 d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-headset"></i> CSKH Four Rock</span>
+                    <button type="button" class="btn-close btn-close-white btn-sm" onclick="closeCSKHChatBox()"></button>
+                </div>
+                <div class="chatbox-body p-2" style="height:260px;overflow-y:auto;" id="cskhChatMessages">
+                    <div class="text-center text-muted my-2" id="cskhChatLoading">Đang tải hội thoại...</div>
+                </div>
+                <div class="chatbox-footer p-2">
+                    <form id="cskhChatForm" class="w-100 d-flex gap-2" autocomplete="off" onsubmit="return sendCSKHMessage();">
+                        @Html.AntiForgeryToken() <input type="text" id="cskhChatInput" class="form-control" placeholder="Nhập tin nhắn..." maxlength="500" autocomplete="off" required />
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="chatbot-chat-icon">
+            <button type="button"
+                    class="btn btn-success rounded-circle shadow"
+                    title="Chatbot hỗ trợ"
+                    onclick="toggleChatbotChatBox(event)">
+                <i class="fas fa-robot"></i>
+            </button>
+            <div id="chatbotChatBox" class="chatbox shadow" style="display:none;">
+                <div class="chatbox-header bg-success text-white py-2 px-3 d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-robot"></i> Chatbot Four Rock</span>
+                    <button type="button" class="btn-close btn-close-white btn-sm" onclick="closeChatbotChatBox()"></button>
+                </div>
+                <div class="chatbox-body p-2" style="height:260px;overflow-y:auto;" id="chatbotChatMessages">
+                    <div class="text-center text-muted my-2" id="chatbotChatLoading">Đang tải hội thoại...</div>
+                </div>
+                <div class="chatbox-footer p-2">
+                    <form id="chatbotChatForm" class="w-100 d-flex gap-2" autocomplete="off" onsubmit="return sendChatbotMessage();">
+                        @Html.AntiForgeryToken() <input type="text" id="chatbotChatInput" class="form-control" placeholder="Nhập câu hỏi cho chatbot..." maxlength="500" autocomplete="off" required />
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            // --- Chat/Chatbot Logic ---
+            function toggleCSKHChatBox(e) {
+                e.stopPropagation();
+                closeChatbotChatBox();
+                let box = document.getElementById('cskhChatBox');
+                if (box.style.display === 'none' || box.style.display === '') {
+                    box.style.display = 'block';
+                    loadCSKHMessages();
+                    setTimeout(() => document.getElementById('cskhChatInput').focus(), 200);
+                } else {
+                    box.style.display = 'none';
+                }
+            }
+
+            function closeCSKHChatBox() {
+                document.getElementById('cskhChatBox').style.display = 'none';
+            }
+
+            function toggleChatbotChatBox(e) {
+                e.stopPropagation();
+                closeCSKHChatBox();
+                let box = document.getElementById('chatbotChatBox');
+                if (box.style.display === 'none' || box.style.display === '') {
+                    box.style.display = 'block';
+                    loadChatbotMessages();
+                    setTimeout(() => document.getElementById('chatbotChatInput').focus(), 200);
+                } else {
+                    box.style.display = 'none';
+                }
+            }
+
+            function closeChatbotChatBox() {
+                document.getElementById('chatbotChatBox').style.display = 'none';
+            }
+
+            // --- CSKH Chat logic ---
+            function loadCSKHMessages() {
+                $("#cskhChatLoading").show();
+                $("#cskhChatMessages").empty().append('<div class="text-center text-muted my-2" id="cskhChatLoading">Đang tải hội thoại...</div>');
+
+                $.post('/api/patient/getMessages', { user1: '@userId', user2: 1 }, function (res) {
+                    $("#cskhChatMessages").empty();
+                    if (res.success && res.messages.length > 0) {
+                        res.messages.forEach(function (msg) {
+                            var align = msg.senderId == @userId ? "text-end" : "text-start";
+                            var bg = msg.senderId == @userId ? "bg-primary text-white" : "bg-light";
+                            $("#cskhChatMessages").append(
+                                `<div class="mb-2 ${align}">
+                                    <span class="d-inline-block px-3 py-2 rounded ${bg}" style="max-width:80%;word-break:break-word;">${msg.message}</span>
+                                </div>`
+                            );
+                        });
+                    } else {
+                        $("#cskhChatMessages").append('<div class="text-center text-muted my-2">Chưa có tin nhắn nào.</div>');
+                    }
+                    $("#cskhChatMessages").scrollTop($("#cskhChatMessages")[0].scrollHeight);
+                });
+            }
+
+            function sendCSKHMessage() {
+                var msg = $("#cskhChatInput").val().trim();
+                if (!msg) return false;
+                $("#cskhChatInput").prop("disabled", true);
+                var token = $("#cskhChatForm input[name='__RequestVerificationToken']").val();
+
+                $.post('/api/patient/sendMessage', {
+                    receiver_id: 1,
+                    message: msg,
+                    __RequestVerificationToken: token
+                }, function (res) {
+                    if (res.success) {
+                        $("#cskhChatInput").val('');
+                        loadCSKHMessages();
+                    } else {
+                        alert(res.message || "Gửi tin nhắn thất bại!");
+                    }
+                }).always(function () {
+                    $("#cskhChatInput").prop("disabled", false);
+                });
+                return false;
+            }
+
+            // --- Chatbot Chat logic ---
+
+            // HÀM MỚI 1: Gửi gợi ý khi click nút
+            function sendChatbotSuggestion(message) {
+                // 1. Đặt tin nhắn vào ô input
+                $("#chatbotChatInput").val(message);
+
+                // 2. Gửi form (nó sẽ tự động gọi sendChatbotMessage)
+                $("#chatbotChatForm").submit();
+            }
+
+            // HÀM MỚI 2: Render phản hồi của bot, biến [button:...] thành HTML
+            function renderBotReply(replyText) {
+                // Regex để tìm [button:Text|Value]
+                const buttonRegex = /\[button:(.+?)\|(.+?)\]/g;
+
+                // 1. Chuyển đổi Markdown cơ bản trước (ví dụ: **, *)
+                let html = marked.parse(replyText.trim());
+
+                // 2. Thay thế các [button:...] (có thể nằm trong <p>)
+                html = html.replace(new RegExp(buttonRegex.source, 'g'), (match, text, value) => {
+                    // Xử lý 'value' để tránh lỗi JS nếu có dấu '
+                    const escapedValue = value.replace(/'/g, "\\'");
+
+                    return `<button type="button" class="chatbot-suggestion" onclick="sendChatbotSuggestion('${escapedValue}')">
+                                        ${text}
+                                    </button>`;
+                });
+
+                return html;
+            }
+
+            function loadChatbotMessages() {
+                $("#chatbotChatLoading").show();
+                $("#chatbotChatMessages").empty().append('<div class="text-center text-muted my-2" id="chatbotChatLoading">Đang tải hội thoại...</div>');
+
+                // Dùng hàm render mới để hiển thị tin nhắn chào mừng có nút
+                const welcomeMsg = "Xin chào! Tôi có thể giúp gì cho bạn?\n\n[button:Xem danh sách bác sĩ|danh sách bác sĩ]\n[button:Xem danh sách khoa|danh sách khoa]\n[button:Hướng dẫn đặt lịch|đặt lịch]";
+                const htmlReply = renderBotReply(welcomeMsg);
+
+                $("#chatbotChatMessages").append(
+                    `<div class="mb-2 text-start">
+                                            <div class="d-inline-block px-3 py-2 rounded bg-light" style="max-width:80%;word-break:break-word;">
+                                                ${htmlReply}
+                                            </div>
+                                        </div>`
+                );
+                $("#chatbotChatMessages").scrollTop($("#chatbotChatMessages")[0].scrollHeight);
+                $("#chatbotChatLoading").hide();
+            }
+
+            // HÀM CẬP NHẬT: Gửi tin nhắn Chatbot
+            function sendChatbotMessage() {
+                var msg = $("#chatbotChatInput").val().trim();
+                if (!msg) return false;
+                $("#chatbotChatInput").prop("disabled", true);
+
+                // Hiển thị tin nhắn người dùng
+                $("#chatbotChatMessages").append(
+                    `<div class="mb-2 text-end">
+                                            <span class="d-inline-block px-3 py-2 rounded bg-success text-white" style="max-width:80%;word-break:break-word;">${msg}</span>
+                                        </div>`
+                );
+                $("#chatbotChatInput").val('');
+                $("#chatbotChatMessages").scrollTop($("#chatbotChatMessages")[0].scrollHeight);
+
+                // Hiển thị trạng thái đang nhập
+                let typingIndicator = $(`<div class="mb-2 text-start" id="chatbotTyping">
+                                            <span class="d-inline-block px-3 py-2 rounded bg-light" style="max-width:80%;word-break:break-word;">...</span>
+                                        </div>`);
+                $("#chatbotChatMessages").append(typingIndicator);
+                $("#chatbotChatMessages").scrollTop($("#chatbotChatMessages")[0].scrollHeight);
+
+                // Lấy Token
+                var token = $("#chatbotChatForm input[name='__RequestVerificationToken']").val();
+
+                // Gửi tới API
+                $.post('/api/chatbot', {
+                    message: msg,
+                    __RequestVerificationToken: token // Gửi Token
+                }, function (res) {
+                    $("#chatbotTyping").remove();
+
+                    // --- CẬP NHẬT: Dùng hàm renderBotReply mới ---
+                    const htmlReply = renderBotReply(res.reply);
+
+                    $("#chatbotChatMessages").append(
+                        `<div class="mb-2 text-start">
+                                                <div class="d-inline-block px-3 py-2 rounded bg-light" style="max-width:80%;word-break:break-word;">
+                                                    ${htmlReply}
+                                                </div>
+                                            </div>`
+                    );
+                    $("#chatbotChatMessages").scrollTop($("#chatbotChatMessages")[0].scrollHeight);
+
+                }).fail(function() {
+                    $("#chatbotTyping").remove();
+                    $("#chatbotChatMessages").append(
+                        `<div class="mb-2 text-start">
+                                                <span class="d-inline-block px-3 py-2 rounded bg-light text-danger" style="max-width:80%;word-break:break-word;">Xin lỗi, đã xảy ra lỗi trong quá trình xử lý. Vui lòng thử lại sau.</span>
+                                            </div>`
+                    );
+                    $("#chatbotChatMessages").scrollTop($("#chatbotChatMessages")[0].scrollHeight);
+                }).always(function () {
+                    $("#chatbotChatInput").prop("disabled", false).focus();
+                });
+                return false;
+            }
+
+            // Đóng chatbox khi click ra ngoài
+            document.addEventListener('click', function (e) {
+                // Kiểm tra xem chatbox có đang mở không
+                const cskhBox = document.getElementById('cskhChatBox');
+                const chatbotBox = document.getElementById('chatbotChatBox');
+
+                // Đóng CSKH Chatbox nếu click ra ngoài
+                if (cskhBox && cskhBox.style.display === 'block' && !document.getElementById('cskh-chat-icon').contains(e.target) && !cskhBox.contains(e.target)) {
+                    closeCSKHChatBox();
+                }
+                // Đóng Chatbot Chatbox nếu click ra ngoài
+                if (chatbotBox && chatbotBox.style.display === 'block' && !document.getElementById('chatbot-chat-icon').contains(e.target) && !chatbotBox.contains(e.target)) {
+                    closeChatbotChatBox();
+                }
+            });
+        </script>
+    }
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const isDesktop = window.matchMedia("(min-width: 992px)").matches;
+            if (isDesktop) {
+                const dropdownToggles = document.querySelectorAll('.navbar-nav .dropdown-toggle');
+                dropdownToggles.forEach(toggle => {
+                    toggle.addEventListener('click', function(e) {
+                        // Ngăn chặn chuyển hướng khi click vào dropdown cha trên desktop (để hover hoạt động)
+                        if (e.currentTarget.getAttribute('href') === '#') {
+                            e.preventDefault();
+                        }
+                    });
+                });
+            }
+        });
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const searchInput = document.getElementById('search-input');
+            const voiceBtn = document.getElementById('voice-search-btn');
+            const searchForm = document.getElementById('search-form-header');
+            const voiceAlert = document.getElementById('voice-alert');
+            const voiceAlertContent = document.getElementById('voice-alert-content');
+
+            // Kiểm tra hỗ trợ Speech Recognition
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                if (voiceBtn) { voiceBtn.style.display = 'none'; }
+                return;
+            }
+            if (!voiceBtn || !searchInput || !searchForm) { return; }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'vi-VN';
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            recognition.continuous = false;
+            let isListening = false;
+            let recognitionTimeout = null;
+
+            function updateVoiceAlert(message, type = 'listening', show = true) {
+                if (!voiceAlert || !voiceAlertContent) return;
+
+                // Ẩn alert cũ trước
+                voiceAlert.classList.remove('alert-listening', 'alert-error', 'alert-success', 'show');
+                if (recognitionTimeout) clearTimeout(recognitionTimeout);
+
+                if (show) {
+                    voiceAlert.style.display = 'block';
+                    voiceAlertContent.innerHTML = message;
+
+                    // Thêm class mới
+                    switch (type) {
+                        case 'listening': voiceAlert.classList.add('alert-listening'); break;
+                        case 'success': voiceAlert.classList.add('alert-success'); break;
+                        case 'error': voiceAlert.classList.add('alert-error'); break;
+                        default: voiceAlert.classList.add('alert-listening');
+                    }
+                    setTimeout(() => voiceAlert.classList.add('show'), 10); // Hiển thị sau 1 chút để kích hoạt animation
+
+                    // Tự động ẩn sau 2 giây (trừ khi đang lắng nghe)
+                    if (type !== 'listening') {
+                        recognitionTimeout = setTimeout(() => { updateVoiceAlert('', '', false); }, 2000);
+                    }
+                } else {
+                    voiceAlert.classList.remove('show');
+                    setTimeout(() => { voiceAlert.style.display = 'none'; }, 300); // Đợi animation kết thúc
+                }
+            }
+
+            recognition.onstart = () => {
+                isListening = true;
+                voiceBtn.classList.add('voice-search-status', 'text-danger');
+                voiceBtn.querySelector('i').classList.add('fa-beat');
+                voiceBtn.disabled = true;
+                updateVoiceAlert('<i class="fas fa-microphone-alt me-2"></i> Đang lắng nghe...', 'listening');
+
+                // Timeout cho nhận dạng
+                recognitionTimeout = setTimeout(() => {
+                    if (isListening) { recognition.stop(); }
+                }, 10000); // 10 giây
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    let transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) { finalTranscript += transcript; }
+                    else { interimTranscript += transcript; }
+                }
+                if (interimTranscript) {
+                    updateVoiceAlert(`<i class="fas fa-comment-dots me-2"></i> Đang nói: <strong>${interimTranscript.trim()}</strong>`, 'listening');
+                }
+                if (finalTranscript) {
+                    const cleanedTranscript = finalTranscript.trim();
+                    searchInput.value = cleanedTranscript;
+                    updateVoiceAlert(`<i class="fas fa-check-circle me-2"></i> Đã nhận dạng: <strong>${cleanedTranscript}</strong>`, 'success');
+
+                    // Tự động submit sau khi nhận dạng thành công
+                    setTimeout(() => {
+                        if (cleanedTranscript) { searchForm.submit(); }
+                    }, 800);
+                }
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                if (recognitionTimeout) clearTimeout(recognitionTimeout);
+
+                voiceBtn.classList.remove('voice-search-status', 'text-danger');
+                voiceBtn.querySelector('i').classList.remove('fa-beat');
+                voiceBtn.disabled = false;
+                voiceBtn.title = 'Tìm kiếm bằng giọng nói';
+
+                // Nếu không có input nào được điền (sau khi đã tắt)
+                if (!searchInput.value) {
+                    updateVoiceAlert('Không phát hiện từ khóa.', 'error');
+                } else {
+                    // Nếu đã submit, để alert success tự đóng
+                }
+            };
+
+            recognition.onerror = (event) => {
+                let errorMessage = 'Đã xảy ra lỗi. Vui lòng thử lại.';
+                switch(event.error) {
+                    case 'not-allowed':
+                    case 'service-not-allowed': errorMessage = '⚠️ Vui lòng cho phép truy cập microphone.'; break;
+                    case 'no-speech': errorMessage = '🔇 Không phát hiện giọng nói.'; break;
+                    case 'audio-capture': errorMessage = '🎤 Không tìm thấy microphone.'; break;
+                    case 'network': errorMessage = '🌐 Lỗi kết nối mạng.'; break;
+                    case 'aborted': errorMessage = '⏹️ Đã hủy nhận dạng.'; break;
+                }
+                updateVoiceAlert(errorMessage, 'error');
+                // Gọi onend để reset trạng thái nút
+                recognition.onend();
+            };
+
+            voiceBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (isListening) {
+                    recognition.stop(); // Dừng nếu đang nghe
+                } else {
+                    // Bắt đầu nghe
+                    updateVoiceAlert('⏳ Đang khởi động...', 'listening');
+                    searchInput.value = '';
+                    try { recognition.start(); }
+                    catch (err) {
+                        updateVoiceAlert("✗ Lỗi khởi động. Vui lòng tải lại trang.", 'error');
+                        voiceBtn.disabled = false;
+                        voiceBtn.classList.remove('voice-search-status');
+                    }
+                }
+            });
+
+            // Ẩn alert nếu người dùng bắt đầu gõ
+            searchInput.addEventListener('input', () => {
+                if (voiceAlert && voiceAlert.classList.contains('show')) {
+                    updateVoiceAlert('', '', false);
+                }
+            });
+        });
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+
+</body>
+</html>

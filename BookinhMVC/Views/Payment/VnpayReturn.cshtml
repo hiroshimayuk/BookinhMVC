@@ -1,0 +1,417 @@
+﻿@using System.Globalization
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Kết quả thanh toán";
+
+    string responseCode = Context.Request.Query["vnp_ResponseCode"];
+    bool isSuccess = responseCode == "00";
+    string statusClass = isSuccess ? "success" : "danger";
+}
+
+<style>
+    .fa-check-circle, .fa-times-circle, .fa-exclamation-triangle, .fa-question-circle {
+        animation: fadeInScale 0.5s ease-in-out;
+    }
+
+    @@keyframes fadeInScale {
+        from {
+            opacity: 0;
+            transform: scale(0.5);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    .table-hover tbody tr:hover {
+        background-color: rgba(0, 123, 255, .05);
+    }
+
+    code {
+        background-color: #f8f9fa;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 90%;
+    }
+
+    .spinner-border {
+        width: 3rem;
+        height: 3rem;
+    }
+</style>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-body text-center p-5">
+
+                    @* THÀNH CÔNG *@
+                    @if (TempData["Success"] != null)
+                    {
+                        <div class="mb-4">
+                            <i class="fas fa-check-circle text-success" style="font-size: 80px;"></i>
+                        </div>
+                        <h2 class="text-success mb-3">Thanh toán thành công!</h2>
+                        <div class="alert alert-success">
+                            <h5>@TempData["Success"]</h5>
+                        </div>
+                        <p class="text-muted mb-4">Số dư của bạn đã được cập nhật. Cảm ơn bạn đã sử dụng dịch vụ.</p>
+
+                        @if (ViewBag.NewBalance != null)
+                        {
+                            <div class="alert alert-info">
+                                <h5>
+                                    <i class="fas fa-wallet"></i> Số dư hiện tại:
+                                    <strong>@(((decimal)ViewBag.NewBalance).ToString("N0")) VNĐ</strong>
+                                </h5>
+                            </div>
+                        }
+
+                        <div class="d-grid gap-2 col-md-6 mx-auto">
+                            <a href="@Url.Action("Deposit", "Payment")" class="btn btn-primary btn-lg">
+                                <i class="fas fa-wallet"></i> Xem số dư
+                            </a>
+                            <a href="@Url.Action("TransactionHistory", "Payment")" class="btn btn-outline-info">
+                                <i class="fas fa-history"></i> Lịch sử giao dịch
+                            </a>
+                            <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary">
+                                <i class="fas fa-home"></i> Về trang chủ
+                            </a>
+                        </div>
+                    }
+                    @* ĐANG XỬ LÝ *@
+                    else if (TempData["Warning"] != null)
+                    {
+                        <div class="mb-4">
+                            <i class="fas fa-exclamation-triangle text-warning" style="font-size: 80px;"></i>
+                        </div>
+                        <h2 class="text-warning mb-3">Đang xử lý giao dịch</h2>
+                        <div class="alert alert-warning">
+                            <h5>@TempData["Warning"]</h5>
+                        </div>
+                        <p class="text-muted mb-4">
+                            <div class="spinner-border text-warning" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <br><br>
+                            Giao dịch đang được xác nhận. Trang sẽ tự động tải lại sau 5 giây...
+                        </p>
+                        <div class="d-grid gap-2 col-md-6 mx-auto">
+                            <button onclick="location.reload()" class="btn btn-warning btn-lg">
+                                <i class="fas fa-sync-alt"></i> Tải lại ngay
+                            </button>
+                            <a href="@Url.Action("Deposit", "Payment")" class="btn btn-primary">
+                                <i class="fas fa-wallet"></i> Kiểm tra số dư
+                            </a>
+                            <a href="@Url.Action("TransactionHistory", "Payment")" class="btn btn-outline-info">
+                                <i class="fas fa-history"></i> Xem lịch sử giao dịch
+                            </a>
+                        </div>
+                    }
+                    @* THẤT BẠI *@
+                    else if (TempData["Error"] != null)
+                    {
+                        <div class="mb-4">
+                            <i class="fas fa-times-circle text-danger" style="font-size: 80px;"></i>
+                        </div>
+                        <h2 class="text-danger mb-3">Thanh toán thất bại!</h2>
+                        <div class="alert alert-danger">
+                            <h5>@TempData["Error"]</h5>
+                        </div>
+                        <p class="text-muted mb-4">Giao dịch của bạn không thành công. Vui lòng thử lại hoặc liên hệ hỗ trợ.</p>
+                        <div class="d-grid gap-2 col-md-6 mx-auto mt-4">
+                            <a href="@Url.Action("Deposit", "Payment")" class="btn btn-primary btn-lg">
+                                <i class="fas fa-redo"></i> Thử lại
+                            </a>
+                            <a href="@Url.Action("TransactionHistory", "Payment")" class="btn btn-outline-info">
+                                <i class="fas fa-history"></i> Xem lịch sử
+                            </a>
+                            <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary">
+                                <i class="fas fa-home"></i> Về trang chủ
+                            </a>
+                        </div>
+                    }
+                    @* KHÔNG CÓ THÔNG TIN *@
+                    else
+                    {
+                        <div class="mb-4">
+                            <i class="fas fa-question-circle text-secondary" style="font-size: 80px;"></i>
+                        </div>
+                        <h2 class="text-secondary mb-3">Không có thông tin giao dịch</h2>
+                        <p class="text-muted mb-4">Không tìm thấy thông tin giao dịch. Vui lòng thử lại.</p>
+                        <div class="d-grid gap-2 col-md-6 mx-auto">
+                            <a href="@Url.Action("Deposit", "Payment")" class="btn btn-primary btn-lg">
+                                <i class="fas fa-wallet"></i> Nạp tiền
+                            </a>
+                            <a href="@Url.Action("Index", "Home")" class="btn btn-outline-secondary">
+                                <i class="fas fa-home"></i> Về trang chủ
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @* CHI TIẾT GIAO DỊCH - CHỈ HIỂN THỊ KHI CÓ VNPAY RESPONSE *@
+            @if (Context.Request.Query.Count > 0 && !string.IsNullOrEmpty(Context.Request.Query["vnp_TxnRef"]))
+            {
+                <div class="card mt-4 shadow-sm">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0"><i class="fas fa-info-circle"></i> Chi tiết giao dịch</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <tbody>
+                                    @* MÃ GIAO DỊCH *@
+                                    <tr>
+                                        <td class="fw-bold text-muted" style="width: 45%;">
+                                            <i class="fas fa-hashtag"></i> Mã giao dịch:
+                                        </td>
+                                        <td class="text-end">
+                                            <span class="badge bg-secondary">@Context.Request.Query["vnp_TxnRef"]</span>
+                                        </td>
+                                    </tr>
+
+                                    @* SỐ TIỀN *@
+                                    @if (!string.IsNullOrEmpty(Context.Request.Query["vnp_Amount"]))
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-muted">
+                                                <i class="fas fa-money-bill-wave"></i> Số tiền:
+                                            </td>
+                                            <td class="text-end">
+                                                <strong class="text-primary">
+                                                    @{
+                                                        if (decimal.TryParse(Context.Request.Query["vnp_Amount"], out decimal amountVnpay))
+                                                        {
+                                                            <span>@((amountVnpay / 100).ToString("N0")) VNĐ</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>Không xác định</span>
+                                                        }
+                                                    }
+                                                </strong>
+                                            </td>
+                                        </tr>
+                                    }
+
+                                    @* NGÂN HÀNG *@
+                                    @if (!string.IsNullOrEmpty(Context.Request.Query["vnp_BankCode"]))
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-muted">
+                                                <i class="fas fa-university"></i> Ngân hàng:
+                                            </td>
+                                            <td class="text-end">
+                                                <span class="badge bg-info">@Context.Request.Query["vnp_BankCode"]</span>
+                                            </td>
+                                        </tr>
+                                    }
+
+                                    @* MÃ GIAO DỊCH VNPAY *@
+                                    @if (!string.IsNullOrEmpty(Context.Request.Query["vnp_TransactionNo"]))
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-muted">
+                                                <i class="fas fa-receipt"></i> Mã GD VNPAY:
+                                            </td>
+                                            <td class="text-end">
+                                                <code>@Context.Request.Query["vnp_TransactionNo"]</code>
+                                            </td>
+                                        </tr>
+                                    }
+
+                                    @* THỜI GIAN THANH TOÁN *@
+                                    @if (!string.IsNullOrEmpty(Context.Request.Query["vnp_PayDate"]))
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-muted">
+                                                <i class="fas fa-clock"></i> Thời gian thanh toán:
+                                            </td>
+                                            <td class="text-end">
+                                                @{
+                                                    string payDate = Context.Request.Query["vnp_PayDate"];
+                                                    if (payDate.Length == 14 && DateTime.TryParseExact(payDate, "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedDate))
+                                                    {
+                                                        <span>@parsedDate.ToString("dd/MM/yyyy HH:mm:ss")</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span>@payDate</span>
+                                                    }
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+
+                                    @* LOẠI GIAO DỊCH *@
+                                    @if (!string.IsNullOrEmpty(Context.Request.Query["vnp_CardType"]))
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-muted">
+                                                <i class="fas fa-credit-card"></i> Loại thẻ:
+                                            </td>
+                                            <td class="text-end">
+                                                @Context.Request.Query["vnp_CardType"]
+                                            </td>
+                                        </tr>
+                                    }
+
+                                    @* THÔNG TIN ĐƠN HÀNG *@
+                                    @if (!string.IsNullOrEmpty(Context.Request.Query["vnp_OrderInfo"]))
+                                    {
+                                        <tr>
+                                            <td class="fw-bold text-muted">
+                                                <i class="fas fa-file-alt"></i> Thông tin:
+                                            </td>
+                                            <td class="text-end">
+                                                <small>@Context.Request.Query["vnp_OrderInfo"]</small>
+                                            </td>
+                                        </tr>
+                                    }
+
+                                    @* TRẠNG THÁI *@
+                                    <tr>
+                                        <td class="fw-bold text-muted">
+                                            <i class="fas fa-flag"></i> Trạng thái:
+                                        </td>
+                                        <td class="text-end">
+                                            <span class="badge bg-@statusClass">
+                                                @(isSuccess ? "Thành công" : $"Thất bại ({responseCode})")
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                @* GIẢI THÍCH MÃ LỖI VNPAY *@
+                @if (!isSuccess && !string.IsNullOrEmpty(responseCode))
+                {
+                    string errorCode = responseCode;
+                    string errorMessage = errorCode switch
+                    {
+                        "07" => "Trừ tiền thành công. Giao dịch bị nghi ngờ (liên quan tới lừa đảo, giao dịch bất thường).",
+                        "09" => "Giao dịch không thành công do: Thẻ/Tài khoản của khách hàng chưa đăng ký dịch vụ InternetBanking tại ngân hàng.",
+                        "10" => "Giao dịch không thành công do: Khách hàng xác thực thông tin thẻ/tài khoản không đúng quá 3 lần.",
+                        "11" => "Giao dịch không thành công do: Đã hết hạn chờ thanh toán. Xin quý khách vui lòng thực hiện lại giao dịch.",
+                        "12" => "Giao dịch không thành công do: Thẻ/Tài khoản của khách hàng bị khóa.",
+                        "13" => "Giao dịch không thành công do: Quý khách nhập sai mật khẩu xác thực giao dịch (OTP). Xin quý khách vui lòng thực hiện lại giao dịch.",
+                        "24" => "Giao dịch không thành công do: Khách hàng hủy giao dịch.",
+                        "51" => "Giao dịch không thành công do: Tài khoản của quý khách không đủ số dư để thực hiện giao dịch.",
+                        "65" => "Giao dịch không thành công do: Tài khoản của Quý khách đã vượt quá hạn mức giao dịch trong ngày.",
+                        "75" => "Ngân hàng thanh toán đang bảo trì.",
+                        "79" => "Giao dịch không thành công do: KH nhập sai mật khẩu thanh toán quá số lần quy định. Xin quý khách vui lòng thực hiện lại giao dịch.",
+                        _ => $"Lỗi không xác định. Vui lòng liên hệ hỗ trợ (Mã lỗi: {errorCode})."
+                    };
+
+                    <div class="card mt-3 border-warning">
+                        <div class="card-header bg-warning text-dark">
+                            <h6 class="mb-0">
+                                <i class="fas fa-exclamation-triangle"></i> Giải thích mã lỗi <strong>@errorCode</strong>
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <p class="mb-2">@errorMessage</p>
+                            <hr>
+                            <small class="text-muted">
+                                <i class="fas fa-lightbulb"></i>
+                                <strong>Gợi ý:</strong> Vui lòng kiểm tra lại thông tin thẻ, số dư tài khoản hoặc liên hệ ngân hàng của bạn.
+                            </small>
+                        </div>
+                    </div>
+                }
+
+                @* THÔNG TIN TRANSACTION TỪ DATABASE *@
+                @if (ViewBag.Transaction != null)
+                {
+                    var trans = ViewBag.Transaction as BookinhMVC.Models.GiaoDichThanhToan;
+                    if (trans != null)
+                    {
+                        <div class="card mt-3 border-info">
+                            <div class="card-header bg-info text-white">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-database"></i> Thông tin từ hệ thống
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <table class="table table-sm table-borderless mb-0">
+                                    <tr>
+                                        <td class="text-muted" style="width: 40%;"><i class="fas fa-hashtag"></i> Mã GD nội bộ:</td>
+                                        <td><strong>@trans.MaGiaoDich</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-muted"><i class="fas fa-user"></i> Mã bệnh nhân:</td>
+                                        <td><strong>@trans.MaBenhNhan</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-muted"><i class="fas fa-dollar-sign"></i> Số tiền:</td>
+                                        <td><strong class="text-success">@trans.SoTien.ToString("N0") VNĐ</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-muted"><i class="fas fa-calendar"></i> Ngày giao dịch:</td>
+                                        <td>@trans.NgayGiaoDich.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-muted"><i class="fas fa-info-circle"></i> Trạng thái hệ thống:</td>
+                                        <td>
+                                            <span class="badge bg-@(trans.TrangThai == "Thành công" ? "success" : trans.TrangThai == "Đang xử lý" ? "warning" : "danger")">
+                                                @trans.TrangThai
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    @if (!string.IsNullOrEmpty(trans.MaThamChieu) && trans.MaThamChieu != "VNPAY_PENDING")
+                                    {
+                                        <tr>
+                                            <td class="text-muted"><i class="fas fa-key"></i> Mã tham chiếu:</td>
+                                            <td><code>@trans.MaThamChieu</code></td>
+                                        </tr>
+                                    }
+                                </table>
+                            </div>
+                        </div>
+                    }
+                }
+            } @* FIXED: Added closing brace for @if (Context.Request.Query.Count > 0 ... ) *@
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // AUTO RELOAD WHEN STATUS IS "ĐANG XỬ LÝ"
+        @if (TempData["Warning"] != null)
+        {
+                <text>
+                const reloadMessage = 'Giao dịch đang xử lý. Tự động tải lại sau 5 giây...';
+                console.log(reloadMessage);
+
+                // Reload after 5 seconds
+                setTimeout(function() {
+                    console.log('Đang tải lại trang...');
+                    location.reload();
+                }, 5000);
+                </text>
+        }
+
+        // LOG TRANSACTION DETAILS
+        console.log('=== VNPAY RETURN PAGE ===');
+        console.log('URL:', window.location.href);
+        console.log('Query Params:', window.location.search);
+
+        @if (ViewBag.Transaction != null)
+        {
+                <text>
+                // Note: The transaction object requires Newtonsoft.Json for serialization in the server-side Razor context.
+                // Assuming Newtonsoft.Json is available in the MVC project context.
+                console.log('Transaction from DB:', @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.Transaction)));
+                </text>
+        }
+    </script>
+}

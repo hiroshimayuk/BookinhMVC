@@ -1,0 +1,312 @@
+﻿@* File: Views/Home/QA.cshtml - Giao diện đã được tối ưu *@
+@using BookinhMVC.Models
+@model IEnumerable<Question>
+@{
+    ViewData["Title"] = "Hỏi đáp với bác sĩ - Four Rock";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var isLoggedIn = Context.Session.GetInt32("UserId") != null;
+    var doctors = ViewBag.Doctors as List<BacSi>;
+
+    // Lấy thông tin giới hạn từ ViewBag
+    var canAskFree = (bool)(ViewBag.CanAskFree ?? false);
+    var totalQuestionsSent = (int)(ViewBag.QuestionsInQueue ?? 0);
+    var remainingFreeQuestions = (int)(ViewBag.RemainingFreeQuestions ?? 0);
+    var qaFreeLimit = (int)(ViewBag.QaFreeLimit ?? 3);
+    var qaFeeAmount = (long)(ViewBag.QaFeeAmount ?? 50000);
+    var patientName = Context.Session.GetString("PatientName");
+}
+
+@* HEADER & BREADCRUMB (Giữ nguyên) *@
+<section class="blog-header fade-in" data-aos="fade-down" style="
+    background-image: url('/images/background.png');
+    background-size: cover;
+    background-position: center;
+    position: relative;
+    min-height: 250px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0 0 1.5rem 1.5rem;
+    overflow: hidden;
+">
+    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0;"></div>
+    <div class="container position-relative z-2 flex-grow-1 d-flex align-items-center justify-content-center text-center pt-5">
+        <div>
+            <h1 class="display-4 fw-bold text-dark mb-2">
+                <i class="fas fa-question-circle me-3"></i>Hỏi đáp với bác sĩ
+            </h1>
+            <p class="lead text-dark-50">Gửi câu hỏi ẩn danh và nhận tư vấn chuyên sâu từ đội ngũ chuyên gia</p>
+        </div>
+    </div>
+
+    <div class="breadcrumb-section position-absolute bottom-0 w-100 py-3 z-3;">
+        <div class="container">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0 justify-content-center">
+                    <li class="breadcrumb-item"><a href="/" class="text-dark text-decoration-none"><i class="fas fa-home me-1"></i>Trang chủ</a></li>
+                    <li class="breadcrumb-item active text-dark" aria-current="page"><i class="fas fa-question-circle me-1"></i>Hỏi đáp</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+</section>
+
+<div class="container my-5">
+
+    @* PHẦN ĐẶT CÂU HỎI *@
+    <div class="section-header text-center mb-5" data-aos="fade-up">
+        <h2 class="display-5 fw-bold mb-2">
+            <i class="fas fa-paper-plane text-primary me-2"></i>Đặt câu hỏi mới
+        </h2>
+        <div class="header-line mx-auto"></div>
+    </div>
+
+    @* 1. CHƯA ĐĂNG NHẬP *@
+    @if (!isLoggedIn)
+    {
+        <div class="alert alert-warning text-center p-4 rounded-4 shadow-sm" data-aos="fade-up">
+            <h5 class="fw-bold"><i class="fas fa-exclamation-triangle me-2"></i>Yêu cầu Đăng nhập</h5>
+            <p class="mb-0">Vui lòng <a asp-action="Login" asp-controller="User" class="alert-link fw-bold">đăng nhập</a> để đặt câu hỏi trực tiếp cho bác sĩ.</p>
+        </div>
+    }
+    @* 2. ĐÃ ĐẠT GIỚI HẠN VĨNH VIỄN (YÊU CẦU THANH TOÁN) *@
+    else if (!canAskFree)
+    {
+        <div class="question-limit-alert p-4 p-md-5 rounded-4 shadow-lg bg-white border border-danger" data-aos="zoom-in">
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger mb-4 rounded-3"><i class="fas fa-times-circle me-2"></i>@TempData["Error"]</div>
+            }
+            <div class="text-center mb-4">
+                <h3 class="fw-bold text-danger"><i class="fas fa-exclamation-circle me-2"></i> Giới hạn câu hỏi miễn phí đã sử dụng hết!</h3>
+                <p class="lead text-secondary">Bạn đã sử dụng hết **@qaFreeLimit** câu hỏi miễn phí vĩnh viễn. Vui lòng thanh toán phí tư vấn để đặt câu hỏi tiếp theo.</p>
+            </div>
+
+            @* PHẦN FORM THANH TOÁN CHO CÂU HỎI TIẾP THEO QUA MOMO *@
+            <div class="row justify-content-center">
+                <div class="col-md-8">
+                    <form asp-action="CreatePaymentUrl" asp-controller="Payment" method="post" class="p-4 bg-light rounded-3 shadow-sm border border-primary">
+                        <h5 class="text-primary fw-bold mb-3 d-flex align-items-center"><i class="fas fa-credit-card me-2"></i> Thanh toán phí Tư vấn (@(qaFeeAmount.ToString("N0")) VNĐ)</h5>
+
+                        @* Dữ liệu cần thiết cho MoMo *@
+                        <input type="hidden" name="FullName" value="@patientName" />
+                        <input type="hidden" name="Amount" value="@qaFeeAmount" />
+                        <input type="hidden" name="OrderInfo" value="Thanh toán phí tư vấn hỏi đáp bác sĩ" />
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-danger btn-lg fw-bold">
+                                <i class="fab fa-momo me-2"></i> Thanh toán @(qaFeeAmount.ToString("N0")) VNĐ qua MoMo
+                            </button>
+                            <a asp-action="Deposit" asp-controller="Payment" class="btn btn-outline-secondary mt-2">
+                                <i class="fas fa-wallet me-2"></i> Hoặc nạp tiền vào Tài khoản trước
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+    @* 3. CHƯA ĐẠT GIỚI HẠN (FORM BÌNH THƯỜNG) *@
+    else
+    {
+        <div class="question-form p-4 p-md-5 rounded-4 shadow-lg bg-light" data-aos="zoom-in">
+            <div class="alert alert-success border-success text-center fw-semibold">
+                <i class="fas fa-check-circle me-2"></i>Bạn còn **@remainingFreeQuestions** câu hỏi miễn phí (@totalQuestionsSent/@qaFreeLimit).
+            </div>
+            <form asp-action="QA" asp-controller="Home" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-6">
+                    <label for="doctor" class="form-label fw-bold text-dark"><i class="fas fa-user-md me-1"></i> Chọn bác sĩ:</label>
+                    <select class="form-select rounded-3 py-2" id="doctor" name="DoctorId" required>
+                        <option value="">-- Chọn bác sĩ tư vấn --</option>
+                        @if (doctors != null)
+                        {
+                            foreach (var doctor in doctors)
+                            {
+                                <option value="@doctor.MaBacSi">BS. @doctor.HoTen - @doctor.Khoa?.TenKhoa</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label for="title" class="form-label fw-bold text-dark"><i class="fas fa-heading me-1"></i> Tiêu đề câu hỏi:</label>
+                    <input type="text" class="form-control rounded-3 py-2" id="title" name="Title" placeholder="Ví dụ: Triệu chứng đau đầu kéo dài..." required />
+                </div>
+                <div class="col-12">
+                    <label for="content" class="form-label fw-bold text-dark"><i class="fas fa-pencil-alt me-1"></i> Nội dung chi tiết:</label>
+                    <textarea class="form-control rounded-3" id="content" name="Content" rows="4" placeholder="Mô tả chi tiết triệu chứng, tiền sử bệnh án (nếu cần)..." required></textarea>
+                </div>
+                <div class="col-12 text-center mt-4">
+                    <button type="submit" class="btn btn-primary btn-lg rounded-pill px-5 fw-bold">
+                        <i class="fas fa-paper-plane me-2"></i> Gửi câu hỏi
+                    </button>
+                </div>
+            </form>
+            @if (TempData["Message"] != null)
+            {
+                <div class="alert alert-success mt-3 rounded-3"><i class="fas fa-check-circle me-2"></i>@TempData["Message"]</div>
+            }
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger mt-3 rounded-3"><i class="fas fa-times-circle me-2"></i>@TempData["Error"]</div>
+            }
+        </div>
+    }
+
+    <hr class="my-5" data-aos="fade-up" />
+
+    @* PHẦN CÂU HỎI ĐÃ TRẢ LỜI *@
+    <div class="section-header text-center mb-5" data-aos="fade-up">
+        <h2 class="display-5 fw-bold mb-2">
+            <i class="fas fa-clipboard-list text-primary me-2"></i>Các câu hỏi đã được trả lời
+        </h2>
+        <p class="text-secondary">Danh sách những vấn đề đã được bác sĩ tư vấn và giải đáp</p>
+        <div class="header-line mx-auto"></div>
+    </div>
+
+    <div class="qa-list row g-4 justify-content-center">
+        @if (Model.Any(q => !string.IsNullOrEmpty(q.Answer)))
+        {
+            @foreach (var q in Model.Where(q => !string.IsNullOrEmpty(q.Answer)))
+            {
+                <div class="col-lg-10" data-aos="fade-up">
+                    <div class="card question-card border-0 rounded-4 shadow-sm overflow-hidden">
+                        <div class="question-header p-3 bg-primary text-white d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0 fw-bold"><i class="fas fa-question-circle me-2"></i>@q.Title</h5>
+                            <span class="status-badge badge bg-success text-white">Đã trả lời</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="meta-info mb-3 small text-muted d-flex justify-content-between align-items-center flex-wrap">
+                                <div>
+                                    <span class="me-3"><i class="fas fa-user-circle me-1"></i>Người hỏi: @(q.User?.TenDangNhap ?? "Ẩn danh")</span>
+                                    <span class="me-3"><i class="far fa-clock me-1"></i>@q.CreatedAt.ToString("dd/MM/yyyy")</span>
+                                </div>
+                                <span class="fw-bold text-dark"><i class="fas fa-user-md me-1"></i>Chuyên gia: BS. @(q.Doctor?.HoTen ?? "")</span>
+                            </div>
+
+                            <h6><i class="fas fa-angle-right text-primary me-1"></i> Nội dung câu hỏi:</h6>
+                            <p class="card-text text-secondary border-start border-3 border-light ps-3">@q.Content</p>
+
+                            <div class="answer-section bg-light p-3 mt-3 rounded-3 border border-success">
+                                <h6 class="text-success fw-bold mb-2"><i class="fas fa-comment-medical me-1"></i> Trả lời từ bác sĩ:</h6>
+                                <p class="mb-0 text-dark">@q.Answer</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="col-lg-10">
+                <div class="alert alert-info text-center rounded-4 p-4">
+                    <i class="fas fa-info-circle me-2"></i>Hiện chưa có câu hỏi nào được trả lời.
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.js"></script>
+    <script>
+        AOS.init({
+            duration: 800,
+            once: true,
+            offset: 50
+        });
+    </script>
+}
+<style>
+    /* Style CSS được giữ nguyên từ lần chỉnh sửa cuối cùng */
+    :root {
+        --primary-color: #1e40af; /* Blue-700 */
+        --accent-color: #22c55e;
+        --success-color: #198754;
+        --text-dark: #111827;
+        --light-gray: #f9fafb;
+    }
+
+    /* === Đồng bộ Style cho Section Header === */
+    .section-header {
+        margin-bottom: 3rem;
+    }
+
+        .section-header h2 {
+            color: var(--text-dark);
+            font-weight: 700;
+            font-size: 2.5rem;
+        }
+
+    .header-line {
+        width: 80px;
+        height: 4px;
+        background: var(--primary-color);
+        border-radius: 2px;
+        margin-top: 10px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    /* === Header Section (từ Blog) === */
+    .blog-header {
+        position: relative;
+        border-radius: 0 0 1.5rem 1.5rem;
+        min-height: 250px;
+        z-index: 1;
+    }
+
+    /* === Form Styling === */
+    .question-form .form-label {
+        font-weight: 600;
+        color: var(--text-dark);
+    }
+
+    /* === Question Limit Alert Styling (Mới/Tối ưu) === */
+    .question-limit-alert {
+        border-width: 3px !important;
+        border-color: #dc3545 !important; /* Màu đỏ nổi bật cho giới hạn */
+    }
+
+    /* === QA Card Styling === */
+    .question-card {
+        transition: all 0.3s ease;
+        border: 1px solid #e5e7eb;
+    }
+
+        .question-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1) !important;
+        }
+
+    .question-header {
+        background: var(--primary-color) !important; /* Sử dụng màu primary */
+    }
+
+    .answer-section {
+        border-radius: 10px !important;
+        border-width: 2px !important;
+        background-color: #ecfdf5 !important; /* Light accent background */
+        border-color: var(--accent-color) !important;
+    }
+
+    /* Responsive */
+    @@media (max-width: 768px) {
+        .blog-header {
+            min-height: 220px;
+        }
+
+        .section-header h2 {
+            font-size: 2rem;
+        }
+
+        .question-form {
+            padding: 1.5rem !important;
+        }
+
+        .meta-info {
+            flex-direction: column;
+            align-items: flex-start !important;
+            gap: 5px;
+        }
+    }
+</style>
